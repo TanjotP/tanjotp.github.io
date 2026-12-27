@@ -310,6 +310,25 @@ video { display: block; width: 100%; height: auto; }
   color: var(--muted);
 }
 
+/* Hands-on objects */
+
+.n--obj { text-align: center; }
+
+.n--obj canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.n--obj[data-obj="mocap"] canvas { cursor: grab; }
+.n--obj[data-obj="mocap"] canvas:active { cursor: grabbing; }
+.n--obj[data-obj="orb"] canvas { cursor: pointer; }
+
+.obj__read { min-height: 1em; white-space: pre; }
+
 /* Companies */
 
 .n--co {

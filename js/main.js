@@ -76,7 +76,8 @@ const items = [...document.querySelectorAll('.n, .dot')].map((el) => ({
   id: el.dataset.id || null,
   link: el.dataset.link || null,
   dot: el.classList.contains('dot'),
-  label: !el.querySelector('img, video'),
+  label: !el.querySelector('img, video, canvas'),
+  obj: el.dataset.obj ? window.OBJECTS[el.dataset.obj](el) : null,
   near: el.hasAttribute('data-near'),
   video: el.querySelector('video'),
   cap: el.querySelector('.cap'),
@@ -89,6 +90,7 @@ const items = [...document.querySelectorAll('.n, .dot')].map((el) => ({
   front: false,
 }));
 const itemOf = (el) => items.find((it) => it.el === el);
+const objects = items.filter((it) => it.obj);
 
 // Where the camera rests to look at an item
 const viewOf = (it) =>
@@ -161,6 +163,7 @@ function layout() {
   }
   canvas.width = window.innerWidth * devicePixelRatio;
   canvas.height = window.innerHeight * devicePixelRatio;
+  objects.forEach((it) => it.obj.resize());
   starts = sectionStarts();
   const span = mode ? LEAD * 2 + sideSpan(mode) / K : maxCam / K;
   track.style.height = `${span + window.innerHeight}px`;
@@ -259,7 +262,7 @@ window.addEventListener('touchend', () => {
 }, { passive: true });
 
 items.forEach((it) => {
-  if (it.dot || it.label) return;
+  if (it.dot || it.label || it.obj) return;
   it.el.addEventListener('click', () => {
     if (it.side && it.side !== mode) return;
     flyTo(viewOf(it));
@@ -455,6 +458,7 @@ function frame() {
     drawEdges();
     updateHud();
   }
+  for (const it of objects) if (it.o > 0.02) it.obj.draw(now, dt);
   requestAnimationFrame(frame);
 }
 

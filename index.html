@@ -113,31 +113,38 @@
         <video src="assets/movement/bts.mp4" poster="assets/movement/bts-poster.jpg" muted loop playsinline preload="metadata" aria-label="Behind the scenes in the motion capture studio"></video>
         <figcaption class="cap">Mocap studio. Markers on the body tracked as points in 3D vector space.</figcaption>
       </figure>
+      <figure class="n n--img n--obj" style="--x:-18;--y:-2;--z:4000;--w:30" data-obj="mocap">
+        <canvas role="img" aria-label="A dancing figure made of motion capture marker points"></canvas>
+      </figure>
 
       <!-- 02 Gimbal -->
-      <figure class="n n--img" style="--x:-18;--y:0;--z:4400;--w:38" data-sec-start="gimbal">
+      <figure class="n n--img" style="--x:18;--y:0;--z:5100;--w:38" data-sec-start="gimbal">
         <img src="assets/gimbal/print.jpg" alt="3D model of the gimbal housing">
         <figcaption class="cap">Gimbal housing, modelled and 3D printed.</figcaption>
       </figure>
-      <figure class="n n--img" style="--x:18;--y:-2;--z:5100;--w:44">
+      <figure class="n n--img" style="--x:-18;--y:-2;--z:5800;--w:44">
         <img src="assets/gimbal/processing.jpg" alt="Processing sketch tracking the sensor's orientation live">
         <figcaption class="cap">Processing.org reads the 3-axis accelerometer and gyroscope live.</figcaption>
       </figure>
+      <figure class="n n--img n--obj" style="--x:18;--y:-2;--z:6500;--w:30" data-obj="gimbal">
+        <canvas role="img" aria-label="A three ring gimbal that keeps its platform level as it tilts"></canvas>
+        <p class="k obj__read" aria-hidden="true"></p>
+      </figure>
 
       <!-- 03 Mobile -->
-      <a class="n n--co" style="--x:-20;--y:-8;--z:6200" data-sec-start="mobile" href="https://current.com" target="_blank" rel="noopener">
+      <a class="n n--co" style="--x:-20;--y:-8;--z:7600" data-sec-start="mobile" href="https://current.com" target="_blank" rel="noopener">
         <span class="k">Work @</span>
         <span class="co__name">Current ↗</span>
         <span class="co__what">Fintech mobile banking app</span>
         <span class="k">Now</span>
       </a>
-      <a class="n n--co" style="--x:20;--y:6;--z:6900" href="https://www.thoughtworks.com" target="_blank" rel="noopener">
+      <a class="n n--co" style="--x:20;--y:6;--z:8300" href="https://www.thoughtworks.com" target="_blank" rel="noopener">
         <span class="k">Work @</span>
         <span class="co__name">Thoughtworks ↗</span>
         <span class="co__what">Fitness platform software consulting</span>
         <span class="k">2022–24</span>
       </a>
-      <div class="n n--branch" style="--x:-16;--y:0;--z:7600" data-open="internships" data-ox="320">
+      <div class="n n--branch" style="--x:-16;--y:0;--z:9000" data-open="internships" data-ox="320">
         <button class="branch">
           <span class="branch__title">Internships →</span>
           <span class="k">OpenLane, Wattpad, League, Geotab, Accedo, UbiLab</span>
@@ -145,7 +152,7 @@
       </div>
 
       <!-- 04 Notes -->
-      <div class="n n--branch" style="--x:16;--y:0;--z:8700" data-open="notes" data-ox="-320" data-sec-start="notes">
+      <div class="n n--branch" style="--x:16;--y:0;--z:10100" data-open="notes" data-ox="-320" data-sec-start="notes">
         <button class="branch">
           <span class="branch__title">← Notes</span>
           <span class="k">Thoughts, in progress</span>
@@ -153,14 +160,19 @@
       </div>
 
       <!-- Story -->
-      <div class="n n--blurb" style="--x:0;--y:0;--z:9300" data-near>
+      <div class="n n--blurb" style="--x:0;--y:0;--z:10700" data-near>
         <p>I’d wake up at 6AM on Saturdays to build crafts for TV competitions, creating everything from pulley elevators to 2D games in Adobe Flash CS6. Following all my childhood blips, I developed my first Android app, igniting my passion for mobile development.</p>
         <p>I’ve had the chance to work and make an impact on various projects through full-time experiences, internship experiences and have seen the mobile space evolve since I started my undergrad at uWaterloo in 2017 as a Systems Design Engineer.</p>
         <p>Currently, I’m passionate about mental health and personal development. I teach mindfulness workshops and am developing Qi, a movement therapy app.</p>
       </div>
 
+      <!-- Breathe -->
+      <figure class="n n--img n--obj" style="--x:0;--y:-2;--z:11400;--w:26" data-obj="orb">
+        <canvas role="img" aria-label="A soft orb that grows and shrinks with your breath"></canvas>
+      </figure>
+
       <!-- 05 Contact -->
-      <div class="n n--end" style="--x:0;--y:0;--z:9900" data-contact data-sec-start="contact" data-near>
+      <div class="n n--end" style="--x:0;--y:0;--z:12000" data-contact data-sec-start="contact" data-near>
         <ul>
           <li><a href="https://www.linkedin.com/in/tanjotpanesar/" target="_blank" rel="noopener">LinkedIn</a></li>
           <li><a href="https://github.com/TanjotP/" target="_blank" rel="noopener">GitHub</a></li>
@@ -221,6 +233,7 @@
   <div class="track" aria-hidden="true"></div>
 
   <script src="js/notes.js"></script>
+  <script src="js/objects.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
