@@ -67,11 +67,59 @@ video { display: block; width: 100%; height: auto; }
   transition: opacity 0.3s, color 0.3s;
 }
 
-.ui--tl button span { margin-right: 10px; }
-
 .ui--tl button:hover,
 .ui--tl button:focus-visible,
 .ui--tl button.is-active { opacity: 1; color: var(--fg); }
+
+/* Progress rail, a bubble slides between section dots and blobs into them */
+
+.nav { padding-left: 24px; }
+
+.nav__rail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nav__line,
+.nav__fill {
+  position: absolute;
+  background: var(--line);
+}
+
+.nav__fill { background: var(--fg); }
+
+/* Padded so the goo blur is not clipped, JS offsets positions by the same 10px */
+.nav__goo {
+  position: absolute;
+  inset: -10px;
+  filter: url(#goo);
+}
+
+.nav__dot,
+.nav__bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+}
+
+.nav__dot {
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+  transform: translate(-50%, -50%);
+  transition: transform 0.5s cubic-bezier(0.34, 1.8, 0.64, 1), background 0.3s;
+}
+
+.nav__dot.is-on { background: var(--fg); transform: translate(-50%, -50%) scale(1.6); }
+
+.nav__bubble {
+  width: 12px;
+  height: 12px;
+  background: var(--fg);
+  will-change: transform;
+}
 
 /* Section copy, bottom left so it never sits on an image */
 
@@ -383,9 +431,8 @@ video { display: block; width: 100%; height: auto; }
 @media (max-width: 760px) {
   :root { --sx: 0.3; --sw: 1.9; }
 
-  .ui--tl { flex-direction: row; gap: 14px; }
-  .ui--tl button { font-size: 0; }
-  .ui--tl button span { font-size: 11px; margin: 0; }
+  .nav { flex-direction: row; gap: 0; padding-left: 0; }
+  .nav button { width: 28px; height: 22px; font-size: 0; }
   .ui--br { display: none; }
   .hud__links { flex-wrap: wrap; gap: 4px 10px; white-space: normal; max-width: 92vw; letter-spacing: 0.04em; }
 

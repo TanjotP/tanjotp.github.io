@@ -164,6 +164,7 @@ function layout() {
   starts = sectionStarts();
   const span = mode ? LEAD * 2 + sideSpan(mode) / K : maxCam / K;
   track.style.height = `${span + window.innerHeight}px`;
+  measureNav();
   last = '';
 }
 
@@ -434,13 +435,19 @@ function updateHud() {
     h.inert = !on;
   });
   const navSec = mode === 'internships' ? 'mobile' : mode || sec;
-  navButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.go === navSec));
+  navButtons.forEach((b, i) => {
+    const on = b.dataset.go === navSec;
+    b.classList.toggle('is-active', on);
+    dots[i].classList.toggle('is-on', on);
+  });
 }
 
 function frame() {
   const now = performance.now();
-  moveCamera(Math.min(0.05, (now - prevT) / 1000));
+  const dt = Math.min(0.05, (now - prevT) / 1000);
   prevT = now;
+  moveCamera(dt);
+  moveBubble(dt, now);
   const key = `${cam.toFixed(1)}|${camX.toFixed(1)}|${cx.toFixed(2)}|${cy.toFixed(2)}|${fov.toFixed(1)}`;
   if (key !== last) {
     last = key;
@@ -451,30 +458,111 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+// Progress rail
+
+const rail = document.querySelector('.nav__rail');
+const dots = [...rail.querySelectorAll('.nav__dot')];
+const bubble = rail.querySelector('.nav__bubble');
+const railLine = rail.querySelector('.nav__line');
+const railFill = rail.querySelector('.nav__fill');
+const GOO = 10; // matches the padding on .nav__goo
+const secZ = navButtons.map((b) => viewOf(itemOf(document.querySelector(`[data-sec-start="${b.dataset.go}"]`))));
+let points = [];
+const bub = { x: 0, y: 0, vx: 0, vy: 0 };
+
+// Dots sit beside each label on desktop and become the buttons themselves on phones
+function measureNav() {
+  points = navButtons.map((b) => ({
+    x: phone ? b.offsetLeft + b.offsetWidth / 2 : 7,
+    y: b.offsetTop + b.offsetHeight / 2,
+  }));
+  dots.forEach((d, i) => {
+    d.style.left = `${points[i].x + GOO}px`;
+    d.style.top = `${points[i].y + GOO}px`;
+  });
+  const [a, z] = [points[0], points[points.length - 1]];
+  Object.assign(railLine.style, {
+    left: `${a.x}px`,
+    top: `${a.y}px`,
+    width: phone ? `${z.x - a.x}px` : '1px',
+    height: phone ? '1px' : `${z.y - a.y}px`,
+  });
+  Object.assign(railFill.style, { left: `${a.x}px`, top: `${a.y}px` });
+  if (!bub.x && !bub.y) [bub.x, bub.y] = [a.x, a.y];
+}
+
+// Sections passed so far as a fraction, a branch counts as where it leaves the path
+function progress() {
+  const z = mode ? viewOf(sides[mode].branchItem) : cam;
+  for (let i = 1; i < secZ.length; i++) {
+    if (z < secZ[i]) return Math.max(0, i - 1 + (z - secZ[i - 1]) / (secZ[i] - secZ[i - 1]));
+  }
+  return secZ.length - 1;
+}
+
+// The bubble chases its spot on a bouncy spring, stretches with speed and breathes at rest
+function moveBubble(dt, now) {
+  const t = progress();
+  const i = Math.min(points.length - 2, Math.floor(t));
+  const f = t - i;
+  const tx = points[i].x + (points[i + 1].x - points[i].x) * f;
+  const ty = points[i].y + (points[i + 1].y - points[i].y) * f;
+  if (reduce) {
+    [bub.x, bub.y] = [tx, ty];
+  } else {
+    const steps = Math.max(1, Math.ceil(dt * 240));
+    for (let s = 0; s < steps; s++) {
+      [bub.x, bub.vx] = spring(bub.x, bub.vx, tx, 170, 0.42, dt / steps);
+      [bub.y, bub.vy] = spring(bub.y, bub.vy, ty, 170, 0.42, dt / steps);
+    }
+  }
+  const grow = Math.min(1, Math.max(0.35, cam / secZ[0])); // starts small and swells to full size by the first section
+  const stretch = Math.min(0.7, Math.abs(phone ? bub.vx : bub.vy) / 450);
+  const breathe = reduce ? 1 : 1 + 0.07 * Math.sin(now / 480);
+  const along = (1 + stretch) * breathe * grow;
+  const across = (1 - stretch * 0.4) * breathe * grow;
+  bubble.style.transform = `translate(${(bub.x + GOO).toFixed(1)}px, ${(bub.y + GOO).toFixed(1)}px) translate(-50%, -50%) scale(${(phone ? along : across).toFixed(3)}, ${(phone ? across : along).toFixed(3)})`;
+  const a = points[0];
+  railFill.style.width = phone ? `${Math.max(0, bub.x - a.x).toFixed(1)}px` : '1px';
+  railFill.style.height = phone ? '1px' : `${Math.max(0, bub.y - a.y).toFixed(1)}px`;
+}
+
 // Intro
 
+// Safari ignores live changes to SVG filters, so it gets a plain blur with a sideways stretch
+const svgFilters = !(/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent));
+
 // Eases a sideways blur from max to zero, dropping fast then lingering
-function clearStreak(blur, max, ms, onFrame) {
+function clearStreak(max, ms, apply) {
   const start = performance.now();
   const step = () => {
     const t = Math.min(1, (performance.now() - start) / ms);
-    blur.setAttribute('stdDeviation', `${(max * (1 - t) ** 1.8).toFixed(2)} 0`);
-    onFrame?.(t);
+    apply(max * (1 - t) ** 1.8, t);
     if (t < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+}
+
+// Draws a streak of v px on el, through the SVG filter where it works
+function streakOn(el, blurNode, v) {
+  if (svgFilters) return blurNode.setAttribute('stdDeviation', `${v.toFixed(2)} 0`);
+  el.style.filter = v > 0.3 ? `blur(${(v * 0.3).toFixed(1)}px)` : '';
+  el.style.transform = v > 0.3 ? `scaleX(${(1 + v / 300).toFixed(3)})` : '';
 }
 
 // The whole page starts streaked and clears as the camera arrives
 function land() {
   if (reduce) return root.classList.remove('is-landing');
   const ms = 1100;
-  clearStreak(document.getElementById('landing-blur'), 24, ms, (t) => {
+  const blur = document.getElementById('landing-blur');
+  if (!svgFilters) root.classList.remove('is-landing');
+  clearStreak(24, ms, (v, t) => {
+    streakOn(world, blur, v);
     world.style.opacity = Math.min(1, t * 3).toFixed(3);
   });
   setTimeout(() => {
     root.classList.remove('is-landing');
-    world.style.opacity = '';
+    Object.assign(world.style, { opacity: '', filter: '', transform: '' });
   }, ms + 50);
 }
 
@@ -525,8 +613,9 @@ async function cycleTitle() {
   const order = [...FACES.slice(1), FACES[0]];
   const delay = (i) => 35 + 5 * i;
   const total = order.reduce((sum, _, i) => sum + delay(i), 0);
-  title.style.filter = 'url(#streak)';
-  clearStreak(document.getElementById('streak-blur'), 32, total + 150);
+  const blur = document.getElementById('streak-blur');
+  if (svgFilters) title.style.filter = 'url(#streak)';
+  clearStreak(32, total + 150, (v) => streakOn(title, blur, v));
   for (let i = 0; i < order.length && cam <= 400; i++) {
     setFace(title, order[i]);
     title.style.setProperty('--fit', order[i].fit.toFixed(4));
@@ -534,7 +623,7 @@ async function cycleTitle() {
   }
   setFace(title, FACES[0]);
   title.style.setProperty('--fit', '1');
-  setTimeout(() => (title.style.filter = ''), 200);
+  setTimeout(() => Object.assign(title.style, { filter: '', transform: '' }), 200);
 }
 
 // Start

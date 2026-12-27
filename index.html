@@ -26,12 +26,20 @@
 </head>
 <body>
 
-  <nav class="ui ui--tl" aria-label="Chapters">
-    <button data-go="movement"><span>01</span>Movement</button>
-    <button data-go="gimbal"><span>02</span>Gimbal</button>
-    <button data-go="mobile"><span>03</span>Mobile</button>
-    <button data-go="notes"><span>04</span>Notes</button>
-    <button data-go="contact"><span>05</span>Contact</button>
+  <nav class="ui ui--tl nav" aria-label="Chapters">
+    <div class="nav__rail" aria-hidden="true">
+      <span class="nav__line"></span>
+      <span class="nav__fill"></span>
+      <div class="nav__goo">
+        <span class="nav__dot"></span><span class="nav__dot"></span><span class="nav__dot"></span><span class="nav__dot"></span><span class="nav__dot"></span>
+        <span class="nav__bubble"></span>
+      </div>
+    </div>
+    <button data-go="movement">Movement</button>
+    <button data-go="gimbal">Gimbal</button>
+    <button data-go="mobile">Mobile</button>
+    <button data-go="notes">Notes</button>
+    <button data-go="contact">Contact</button>
   </nav>
   <p class="ui ui--tr">NYC | Toronto</p>
   <p class="ui ui--br depth" aria-hidden="true">z 00000</p>
@@ -39,29 +47,24 @@
   <div class="hud">
     <div class="hud__item" data-sec="start"></div>
     <div class="hud__item" data-sec="movement">
-      <p class="k">01</p>
       <h2>Movement</h2>
       <p class="k">Blender, Python, motion capture</p>
     </div>
     <div class="hud__item" data-sec="gimbal">
-      <p class="k">02</p>
       <h2>3-axis gimbal</h2>
       <p class="k">Arduino, Processing, 3D print · <a href="https://devpost.com/TanjotPanesar" target="_blank" rel="noopener">Devpost ↗</a></p>
     </div>
     <div class="hud__item" data-sec="mobile">
-      <p class="k">03</p>
       <h2>Mobile</h2>
       <p class="k">Android and iOS</p>
     </div>
     <div class="hud__item" data-sec="notes">
-      <p class="k">04</p>
       <h2>Notes</h2>
       <p class="k">Things I'm still figuring out</p>
     </div>
     <div class="hud__item" data-sec="contact"></div>
 
     <div class="hud__item" data-sec="side:internships">
-      <p class="k">03</p>
       <h2>Internships</h2>
       <p class="k hud__links">
         <a href="https://www.wattpad.com" target="_blank" rel="noopener">Wattpad ↗</a>
@@ -73,14 +76,14 @@
       </p>
     </div>
     <div class="hud__item" data-sec="side:notes">
-      <p class="k">04</p>
       <h2>Notes</h2>
     </div>
   </div>
 
-  <!-- Sideways blurs for the landing and the title cycle -->
+  <!-- Filters for the progress bubble, the landing and the title cycle -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="streak" x="-40%" y="-10%" width="180%" height="120%"><feGaussianBlur id="streak-blur" stdDeviation="0 0"/></filter>
+    <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur"/><feColorMatrix in="blur" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 18 -7" result="goo"/><feComposite in="SourceGraphic" in2="goo" operator="atop"/></filter>
     <filter id="landing" x="-10%" y="0%" width="120%" height="100%"><feGaussianBlur id="landing-blur" stdDeviation="24 0"/></filter>
   </svg>
   <div class="sky" aria-hidden="true"><div class="sky__fill"></div></div>
@@ -158,7 +161,6 @@
 
       <!-- 05 Contact -->
       <div class="n n--end" style="--x:0;--y:0;--z:9900" data-contact data-sec-start="contact" data-near>
-        <p class="k">05</p>
         <ul>
           <li><a href="https://www.linkedin.com/in/tanjotpanesar/" target="_blank" rel="noopener">LinkedIn</a></li>
           <li><a href="https://github.com/TanjotP/" target="_blank" rel="noopener">GitHub</a></li>
