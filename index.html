@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,350,50&family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <!-- Title faces it cycles through, only the letters of the name -->
+  <!-- Faces the title cycles through, subset to the letters of the name -->
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&family=Young+Serif&family=EB+Garamond:wght@500&family=Bodoni+Moda:opsz,wght@6..96,500&family=Bricolage+Grotesque:opsz,wght@12..96,500&family=Space+Grotesk:wght@500&family=Unbounded:wght@400&family=Familjen+Grotesk:wght@500&family=Syne:wght@600&family=Archivo:wdth,wght@125,400&family=Inter+Tight:wght@500&text=TanjotPesr%20&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <!-- Page starts blurred and lands in, with a fallback in case scripts fail -->
+  <!-- Starts the landing blur before first paint, clears itself if main.js never runs -->
   <script>
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.documentElement.classList.add('is-landing');
@@ -36,10 +36,8 @@
   <p class="ui ui--tr">NYC | Toronto</p>
   <p class="ui ui--br depth" aria-hidden="true">z 00000</p>
 
-  <!-- Section copy lives in this corner so it never sits on an image -->
   <div class="hud">
-    <div class="hud__item" data-sec="start">
-    </div>
+    <div class="hud__item" data-sec="start"></div>
     <div class="hud__item" data-sec="movement">
       <p class="k">01</p>
       <h2>Movement</h2>
@@ -62,7 +60,6 @@
     </div>
     <div class="hud__item" data-sec="contact"></div>
 
-    <!-- Side branches -->
     <div class="hud__item" data-sec="side:internships">
       <p class="k">03</p>
       <h2>Internships</h2>
@@ -81,7 +78,7 @@
     </div>
   </div>
 
-  <!-- Sideways blurs for the landing and the title font cycle -->
+  <!-- Sideways blurs for the landing and the title cycle -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="streak" x="-40%" y="-10%" width="180%" height="120%"><feGaussianBlur id="streak-blur" stdDeviation="0 0"/></filter>
     <filter id="landing" x="-10%" y="0%" width="120%" height="100%"><feGaussianBlur id="landing-blur" stdDeviation="24 0"/></filter>
@@ -93,7 +90,7 @@
     <canvas class="links" aria-hidden="true"></canvas>
     <div class="space">
 
-      <!-- About -->
+      <!-- Intro -->
       <div class="n n--title" style="--x:0;--y:0;--z:0">
         <h1>Tanjot Panesar</h1>
         <p class="about">Creative technologist working on movement and tech.</p>
@@ -166,10 +163,11 @@
           <li><a href="https://www.linkedin.com/in/tanjotpanesar/" target="_blank" rel="noopener">LinkedIn</a></li>
           <li><a href="https://github.com/TanjotP/" target="_blank" rel="noopener">GitHub</a></li>
           <li><a href="https://devpost.com/TanjotPanesar" target="_blank" rel="noopener">Devpost</a></li>
+          <li><a href="https://substack.com/@tanjotpanesar" target="_blank" rel="noopener">Substack</a></li>
         </ul>
       </div>
 
-      <!-- Side: internships, off to the right of the path. Positions are relative to the branch -->
+      <!-- Internships branch, positions are relative to the branch node -->
       <a class="n n--co n--co-sm" style="--x:0;--y:-30;--z:500" data-side="internships" data-id="wattpad" href="https://www.wattpad.com" target="_blank" rel="noopener">
         <span class="co__name">Wattpad ↗</span><span class="k">2020 · Android intern</span>
       </a>
@@ -213,8 +211,7 @@
         <span class="co__name">UbiLab ↗</span><span class="k">Earlier</span>
       </a>
 
-      <!-- Side: notes, off to the left of the path. Filled from js/notes.js -->
-
+      <!-- Notes branch cards are added from js/notes.js -->
     </div>
   </div>
 

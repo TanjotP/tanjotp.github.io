@@ -1,13 +1,19 @@
-// A camera moves through a space of nodes
-// Scrolling travels the main path, branches pan the camera sideways into their own cluster
+// A camera moves through a space of nodes. Scrolling travels the main path,
+// branches pan the camera sideways into their own cluster.
+
 const K = 1.4; // depth travelled per pixel scrolled
-const P = 820; // perspective distance in px, lower makes near and far differ more
-const FOCUS = 200; // how far in front of an item the camera stops on click
-const SIDE_FOCUS = 600; // side clusters are wider, so stop further back
-const LEAD = 320; // scroll room before and after a branch, scrolling into it leaves the branch
+const P = 820; // perspective distance in px
+const FOCUS = 200; // camera distance from an image when resting on it
+const LABEL_FOCUS = 150; // text rests a little closer
+const SIDE_FOCUS = 600; // side screens rest further back
+const SIDE_LABEL_FOCUS = 300;
+const LEAD = 320; // scroll room before and after a branch, scrolling past it leaves the branch
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const root = document.documentElement;
+const world = document.querySelector('.world');
 const space = document.querySelector('.space');
+const sky = document.querySelector('.sky');
 const track = document.querySelector('.track');
 const depth = document.querySelector('.depth');
 const canvas = document.querySelector('.links');
@@ -16,50 +22,38 @@ const navButtons = [...document.querySelectorAll('[data-go]')];
 const hudItems = [...document.querySelectorAll('.hud__item')];
 const contact = document.querySelector('[data-contact]');
 
-const num = (el, k) => parseFloat(el.style.getPropertyValue(k)) || 0;
+const num = (el, prop) => parseFloat(el.style.getPropertyValue(prop)) || 0;
 
-// Notes become cards in the notes branch
+// Notes
+
 (function buildNotes() {
-  const notes = window.NOTES || [];
-  const list = notes.length
-    ? notes
-    : [{ date: '', title: 'First notes soon', blurb: 'Thoughts on building, movement and figuring things out.', url: window.SUBSTACK || '' }];
-  list.forEach((n, i) => {
-    const card = document.createElement(n.url ? 'a' : 'div');
+  const notes = window.NOTES?.length ? window.NOTES : [{ title: 'First notes soon', blurb: '' }];
+  notes.forEach((n, i) => {
+    const card = document.createElement('div');
     card.className = 'n n--note';
     card.dataset.side = 'notes';
-    if (i > 0) card.dataset.link = `note-${i - 1}`;
     card.dataset.id = `note-${i}`;
-    card.style.cssText = `--x:${i % 2 ? 14 : -14};--y:${i % 2 ? 4 : -4};--z:${500 + i * 450}`;
-    if (n.url) {
-      card.href = n.url;
-      card.target = '_blank';
-      card.rel = 'noopener';
-    }
-    card.innerHTML = `${n.date ? `<span class="k">${n.date}</span>` : ''}<span class="note__title"></span><span class="note__blurb"></span>`;
+    if (i > 0) card.dataset.link = `note-${i - 1}`;
+    card.style.cssText = `--x:${i % 2 ? 14 : -14};--y:${i % 2 ? 4 : -4};--z:${500 + i * 700}`;
+    card.innerHTML = '<span class="k"></span><span class="note__title"></span><span class="note__blurb"></span>';
+    card.querySelector('.k').textContent = n.date || '';
     card.querySelector('.note__title').textContent = n.title;
-    card.querySelector('.note__blurb').textContent = n.blurb || '';
+    card.querySelector('.note__blurb').textContent = n.blurb;
     space.appendChild(card);
   });
-  if (window.SUBSTACK) {
-    const hud = document.querySelector('[data-sec="side:notes"] h2');
-    const a = document.createElement('p');
-    a.className = 'k';
-    a.innerHTML = `<a href="${encodeURI(window.SUBSTACK)}" target="_blank" rel="noopener">Substack ↗</a>`;
-    hud.after(a);
-  }
 })();
 
-// Branches and where their clusters sit
+// Nodes
+
 const sides = {};
 document.querySelectorAll('[data-open]').forEach((el) => {
   sides[el.dataset.open] = { branch: el, ox: parseFloat(el.dataset.ox), oz: num(el, '--z'), len: 0 };
 });
 
-// Dust in the void, along the path and around each cluster
 let seed = 7;
-const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-function dust(count, ox, z0, z1, side) {
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+function dust(count, z0, z1, side) {
   for (let i = 0; i < count; i++) {
     const d = document.createElement('span');
     d.className = 'dot';
@@ -70,8 +64,8 @@ function dust(count, ox, z0, z1, side) {
     space.appendChild(d);
   }
 }
-dust(130, 0, -200, num(contact, '--z') + 800);
-Object.entries(sides).forEach(([name]) => dust(50, 0, -200, 3600, name));
+dust(130, -200, num(contact, '--z') + 800);
+Object.keys(sides).forEach((name) => dust(50, -200, 3600, name));
 
 const items = [...document.querySelectorAll('.n, .dot')].map((el) => ({
   el,
@@ -95,41 +89,48 @@ const items = [...document.querySelectorAll('.n, .dot')].map((el) => ({
   front: false,
 }));
 const itemOf = (el) => items.find((it) => it.el === el);
+
+// Where the camera rests to look at an item
+const viewOf = (it) =>
+  it.z - (it.side ? (it.label ? SIDE_LABEL_FOCUS : SIDE_FOCUS) : it.label ? LABEL_FOCUS : FOCUS);
+
 items.forEach((it) => {
-  it.z = it.side ? sides[it.side].oz + it.uz : it.uz;
-  // Branch length runs to where the camera rests on its last node
-  if (it.side && !it.dot) sides[it.side].len = Math.max(sides[it.side].len, it.uz - (it.label ? 300 : SIDE_FOCUS));
+  if (!it.side) return (it.z = it.uz);
+  it.z = sides[it.side].oz + it.uz;
+  if (!it.dot) sides[it.side].len = Math.max(sides[it.side].len, viewOf(it) - sides[it.side].oz);
 });
 Object.values(sides).forEach((s) => (s.branchItem = itemOf(s.branch)));
-const contactItem = itemOf(contact);
 
 const mainNodes = items.filter((it) => !it.dot && !it.side).sort((a, b) => a.z - b.z);
 const sideNodes = (name) => items.filter((it) => !it.dot && it.side === name).sort((a, b) => a.z - b.z);
 
-// Lines between nodes: the main path in order, each branch to its cluster, and each cluster to its hubs
+// Lines along the main path, from each branch into its cluster, and from each hub to its nodes
 const edges = [];
 for (let i = 1; i < mainNodes.length; i++) edges.push([mainNodes[i - 1], mainNodes[i]]);
 Object.entries(sides).forEach(([name, s]) => {
   const nodes = sideNodes(name);
-  const first = nodes[0];
-  if (first) edges.push([s.branchItem, first]);
+  if (nodes[0]) edges.push([s.branchItem, nodes[0]]);
   nodes.forEach((n) => {
-    if (!n.link) return;
-    const parent = nodes.find((p) => p.id === n.link);
+    const parent = n.link && nodes.find((p) => p.id === n.link);
     if (parent) edges.push([parent, n]);
   });
 });
 
-// Paint order is fixed far to near, so closer items always sit on top
+// Painted far to near so closer items always sit on top
 [...items].sort((a, b) => b.z - a.z).forEach((it) => space.appendChild(it.el));
 
-let mode = null; // null on the main path, or the open branch's name
+// Layout
+
+let mode = null; // the open branch, or null on the main path
 let mainScroll = 0;
-let maxCam = contactItem.z - 150;
 let starts = [];
 let last = '';
+let phone = false;
+const maxCam = viewOf(itemOf(contact));
 
-const viewOf = (it) => it.z - (it.side ? (it.label ? 300 : SIDE_FOCUS) : it.label ? 150 : FOCUS);
+const sideSpan = (name) => sides[name].len;
+const camTarget = () => (mode ? sides[mode].oz + (window.scrollY - LEAD) * K : window.scrollY * K);
+const camXTarget = () => (mode ? (sides[mode].ox * window.innerWidth) / 100 : 0);
 
 function sectionStarts() {
   const list = [{ sec: 'start', z: -Infinity }];
@@ -139,26 +140,23 @@ function sectionStarts() {
   return list.sort((a, b) => a.z - b.z);
 }
 
-let phone = false;
-
 function layout() {
   phone = window.innerWidth <= 760;
   const vw = window.innerWidth / 100;
   const vh = window.innerHeight / 100;
-  const sx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sx')) || 1;
-  // Narrow screens have little room sideways, so text on the path spreads vertically instead
+  const sx = parseFloat(getComputedStyle(root).getPropertyValue('--sx')) || 1;
+  // Narrow screens have little room sideways, so text on the path spreads vertically
   const sy = sx < 1 ? 2.4 : 1;
   for (const it of items) {
     const ox = it.side ? sides[it.side].ox * vw : 0;
-    const scaleX = it.dot || it.side ? 1 : sx;
-    it.x = ox + it.ux * scaleX * vw;
-    it.y = it.uy * (it.label && !it.dot && !it.side ? sy : 1) * vh;
-    // Side by side text that would collide on a phone gets its own spot
     const alt = phone && it.el.dataset.phone;
     if (alt) {
       const [px, py] = alt.split(',').map(Number);
       it.x = ox + px * vw;
       it.y = py * vh;
+    } else {
+      it.x = ox + it.ux * (it.dot || it.side ? 1 : sx) * vw;
+      it.y = it.uy * (it.label && !it.dot && !it.side ? sy : 1) * vh;
     }
   }
   canvas.width = window.innerWidth * devicePixelRatio;
@@ -169,13 +167,11 @@ function layout() {
   last = '';
 }
 
-const sideSpan = (name) => Math.max(0, sides[name].len);
-const camTarget = () => (mode ? sides[mode].oz + (window.scrollY - LEAD) * K : window.scrollY * K);
-const camXTarget = () => (mode ? (sides[mode].ox * window.innerWidth) / 100 : 0);
+// Navigation
 
-// Jumps the scroll position and lets the camera glide there with a soft settle
-let settling = false;
+let settling = false; // true while the camera glides to a spot we chose, not the user
 let expectY = -1;
+let openedAt = 0;
 
 function flyTo(z) {
   const top = mode ? LEAD + Math.max(0, z - sides[mode].oz) / K : Math.max(0, z) / K;
@@ -183,8 +179,6 @@ function flyTo(z) {
   expectY = Math.round(top);
   window.scrollTo({ top, behavior: 'auto' });
 }
-
-let openedAt = 0;
 
 function openBranch(name) {
   if (mode === name) return;
@@ -195,7 +189,7 @@ function openBranch(name) {
   window.scrollTo({ top: LEAD, behavior: 'auto' });
 }
 
-// Leaving forward resumes the path just past the branch, leaving backward returns to where it was opened
+// Leaving forward resumes just past the branch, leaving backward returns to where it was opened
 function closeBranch(forward = false) {
   if (!mode) return;
   const branch = sides[mode].branchItem;
@@ -203,149 +197,6 @@ function closeBranch(forward = false) {
   layout();
   const top = forward ? Math.max(mainScroll, (branch.z + 350) / K) : mainScroll;
   window.scrollTo({ top, behavior: 'auto' });
-}
-
-window.addEventListener('scroll', () => {
-  if (!mode || performance.now() - openedAt < 700) return;
-  const end = LEAD + sideSpan(mode) / K;
-  if (window.scrollY < LEAD - 220) closeBranch(false);
-  else if (window.scrollY > end + 220) closeBranch(true);
-}, { passive: true });
-
-const sky = document.querySelector('.sky');
-// On a fresh load at the top the camera starts pulled back and glides in
-const landing = document.documentElement.classList.contains('is-landing') && window.scrollY < 10;
-let cam = camTarget() - (landing ? 700 : 0);
-let camX = 0;
-let cx = 0;
-let cy = 0;
-let tcx = 0;
-let tcy = 0;
-let currentSec = '';
-let vz = 0;
-let vx = 0;
-let fov = P;
-let prevT = performance.now();
-
-// Damped spring, stiffness k and damping ratio zeta, so motion keeps its speed between scroll and snap
-function spring(pos, vel, target, k, zeta, dt) {
-  vel += (k * (target - pos) - 2 * zeta * Math.sqrt(k) * vel) * dt;
-  return [pos + vel * dt, vel];
-}
-
-function frame() {
-  const now = performance.now();
-  const dt = Math.min(0.05, (now - prevT) / 1000);
-  prevT = now;
-  const tz = camTarget();
-  const tx = camXTarget();
-  if (reduce) {
-    cam = tz;
-    camX = tx;
-  } else {
-    const steps = Math.max(1, Math.ceil(dt * 240));
-    const h = dt / steps;
-    for (let i = 0; i < steps; i++) {
-      [cam, vz] = settling ? spring(cam, vz, tz, 42, 0.8, h) : spring(cam, vz, tz, 55, 1, h);
-      [camX, vx] = spring(camX, vx, tx, 26, 0.95, h);
-    }
-  }
-  if (Math.abs(tz - cam) < 0.05 && Math.abs(vz) < 0.5) { cam = tz; vz = 0; }
-  if (Math.abs(tx - camX) < 0.05 && Math.abs(vx) < 0.5) { camX = tx; vx = 0; }
-  const k = 1 - Math.exp(-dt * 4);
-  cx += (tcx - cx) * k;
-  cy += (tcy - cy) * k;
-  // Perspective widens a little with speed so moving feels like flying
-  fov = reduce ? P : P * (1 - Math.min(0.16, Math.abs(vz) / 16000));
-  // Sky drifts from blue to peach as you go deeper
-  sky.style.setProperty('--p', Math.min(1, Math.max(0, cam / maxCam)).toFixed(4));
-
-  const key = `${cam.toFixed(1)}|${camX.toFixed(1)}|${cx.toFixed(2)}|${cy.toFixed(2)}|${fov.toFixed(1)}`;
-  if (key !== last) {
-    last = key;
-    const W = window.innerWidth;
-    // Images rest at FOCUS and labels a little closer, side clusters further back
-    const focal = mode ? 360 : Math.min((FOCUS + 150) / 2, Math.max(0, cam)); // the title sits at z 0
-    const dead = mode ? 170 : 90;
-
-    for (const it of items) {
-      const eff = cam - it.z; // 0 is the screen plane, negative is ahead
-      const sc = fov / (fov - eff);
-      it.front = eff < fov - 40;
-      it.px = (it.x - camX - cx) * sc;
-      it.py = (it.y - cy) * sc;
-      // Text appears later than images so words never stack up in the distance
-      // On phones the next thing stays dim until you reach it
-      // Long text only shows up close so it never sits over the title
-      const far = it.near ? (eff + 700) / 300 : it.label && !it.dot
-        ? (phone ? (eff + 950) / 400 : (eff + 1300) / 500)
-        : (phone ? (eff + 1250) / 500 : (eff + 1900) / 800);
-      let o = Math.max(0, Math.min(1, 1 - eff / 240, far));
-      if (Math.abs(it.px) > W * 1.6) o = 0;
-      if (it.dot) o *= 0.45;
-      const vis = o;
-      // Depth of field, sharp where the camera rests and softer and dimmer away from it
-      if (!it.dot && !reduce) {
-        const d = Math.max(0, Math.abs(eff + focal) - dead);
-        o *= 1 - Math.min(0.35, d / 1600);
-        const b = Math.min(3.5, d / 200);
-        const f = b < 0.3 ? '' : `blur(${b.toFixed(1)}px)`;
-        if (f !== it.blur) { it.el.style.filter = f; it.blur = f; }
-      }
-      it.o = o;
-      const hidden = o < 0.01;
-      it.el.style.opacity = o.toFixed(3);
-      it.el.classList.toggle('is-hidden', hidden);
-      it.el.style.pointerEvents = vis > 0.5 ? '' : 'none';
-      // Captions only show on the image in front of you
-      if (it.cap) it.cap.style.opacity = Math.max(0, 1 - Math.abs(eff + FOCUS) / 380).toFixed(3);
-      if (!hidden) {
-        it.el.style.transform = `translate(${it.px.toFixed(1)}px, ${it.py.toFixed(1)}px) scale(${sc.toFixed(4)}) translate(-50%, -50%)`;
-      }
-      if (it.video) {
-        const run = !hidden && eff > -1900;
-        if (run && it.video.paused) it.video.play().catch(() => {});
-        if (!run && !it.video.paused) it.video.pause();
-      }
-    }
-
-    drawEdges();
-    depth.textContent = `${mode ? 'x' : 'z'} ${String(Math.max(0, Math.round(mode ? camX : cam))).padStart(5, '0')}`;
-
-    let sec = 'start';
-    if (mode) sec = `side:${mode}`;
-    else for (const s of starts) if (cam >= s.z) sec = s.sec;
-    if (sec !== currentSec) {
-      currentSec = sec;
-      hudItems.forEach((h) => {
-        const on = h.dataset.sec === sec;
-        h.classList.toggle('is-on', on);
-        h.inert = !on;
-      });
-      const navSec = mode === 'internships' ? 'mobile' : mode === 'notes' ? 'notes' : sec;
-      navButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.go === navSec));
-    }
-  }
-  requestAnimationFrame(frame);
-}
-
-function drawEdges() {
-  const d = devicePixelRatio;
-  ctx.setTransform(d, 0, 0, d, 0, 0);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const ox = window.innerWidth / 2;
-  const oy = window.innerHeight / 2;
-  ctx.lineWidth = 1;
-  for (const [a, b] of edges) {
-    if (!a.front || !b.front) continue;
-    const alpha = 0.22 * Math.max(Math.min(a.o, b.o), 0.35 * Math.max(a.o, b.o));
-    if (alpha < 0.01) continue;
-    ctx.strokeStyle = `rgba(38, 42, 82, ${alpha.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(ox + a.px, oy + a.py);
-    ctx.lineTo(ox + b.px, oy + b.py);
-    ctx.stroke();
-  }
 }
 
 // Resting spots, one per node, with close ones merged
@@ -373,30 +224,39 @@ function snap() {
   if (touching || performance.now() < snapLock) return;
   const here = camTarget();
   const list = stops();
-  const ahead = dir >= 0 ? list.find((v) => v > here + 1) : [...list].reverse().find((v) => v < here - 1);
-  const behind = dir >= 0 ? [...list].reverse().find((v) => v <= here + 1) : list.find((v) => v >= here - 1);
+  const ahead = dir >= 0 ? list.find((v) => v > here + 1) : list.findLast((v) => v < here - 1);
+  const behind = dir >= 0 ? list.findLast((v) => v <= here + 1) : list.find((v) => v >= here - 1);
   const to = behind !== undefined && (Math.abs(here - behind) < 50 || ahead === undefined) ? behind : ahead;
   if (to !== undefined && Math.abs(to - here) > 2) flyTo(to);
 }
 
+function queueSnap(ms) {
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(snap, ms);
+}
+
 window.addEventListener('scroll', () => {
+  if (mode && performance.now() - openedAt > 700) {
+    const end = LEAD + sideSpan(mode) / K;
+    if (window.scrollY < LEAD - 220) closeBranch(false);
+    else if (window.scrollY > end + 220) closeBranch(true);
+  }
   const y = window.scrollY;
-  // Any scroll that we did not start hands the camera back to the user
-  if (Math.abs(y - expectY) > 2) { settling = false; expectY = -1; }
+  if (Math.abs(y - expectY) > 2) {
+    settling = false;
+    expectY = -1;
+  }
   if (y !== lastY) dir = Math.sign(y - lastY);
   lastY = y;
-  clearTimeout(snapTimer);
-  snapTimer = setTimeout(snap, 140);
+  queueSnap(140);
 }, { passive: true });
 
 window.addEventListener('touchstart', () => { touching = true; }, { passive: true });
 window.addEventListener('touchend', () => {
   touching = false;
-  clearTimeout(snapTimer);
-  snapTimer = setTimeout(snap, 160);
+  queueSnap(160);
 }, { passive: true });
 
-// Click an image or screen to fly up to it
 items.forEach((it) => {
   if (it.dot || it.label) return;
   it.el.addEventListener('click', () => {
@@ -413,25 +273,48 @@ Object.entries(sides).forEach(([name, s]) => {
 navButtons.forEach((b) =>
   b.addEventListener('click', () => {
     closeBranch(false);
-    const el = document.querySelector(`[data-sec-start="${b.dataset.go}"]`);
-    flyTo(viewOf(itemOf(el)));
+    flyTo(viewOf(itemOf(document.querySelector(`[data-sec-start="${b.dataset.go}"]`))));
   })
 );
 
-// Arrow keys step from node to node, Escape leaves a branch
+// One stop forward or back, stepping past either end of a branch leaves it
+function step(forward) {
+  const here = camTarget();
+  const list = stops();
+  const next = forward ? list.find((v) => v > here + 5) : list.findLast((v) => v < here - 5);
+  if (next !== undefined) flyTo(next);
+  else if (mode) closeBranch(forward);
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return closeBranch(false);
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
   e.preventDefault();
-  const here = camTarget();
-  const views = stops();
-  const next = e.key === 'ArrowRight'
-    ? views.find((v) => v > here + 5)
-    : [...views].reverse().find((v) => v < here - 5);
-  if (next !== undefined) flyTo(next);
+  step(e.key === 'ArrowRight');
 });
 
-// Camera drifts with the pointer so near and far layers separate
+// A click on empty space moves on to the next stop
+window.addEventListener('click', (e) => {
+  if (e.target.closest('a, button, .n--img, .n--screen') || getSelection().toString()) return;
+  step(true);
+});
+
+// Camera
+
+// On a fresh load at the top the camera starts pulled back and glides in
+const landing = root.classList.contains('is-landing') && window.scrollY < 10;
+let cam = camTarget() - (landing ? 700 : 0);
+let camX = 0;
+let vz = 0;
+let vx = 0;
+let cx = 0; // pointer parallax
+let cy = 0;
+let tcx = 0;
+let tcy = 0;
+let fov = P;
+let currentSec = '';
+let prevT = performance.now();
+
 if (!reduce) {
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
@@ -440,93 +323,224 @@ if (!reduce) {
   });
 }
 
-// On load the name flicks through typefaces, each scaled to the same width, then settles
+// Damped spring so motion keeps its speed between scrolling and snapping
+function spring(pos, vel, target, stiffness, damping, dt) {
+  vel += (stiffness * (target - pos) - 2 * damping * Math.sqrt(stiffness) * vel) * dt;
+  return [pos + vel * dt, vel];
+}
+
+function moveCamera(dt) {
+  const tz = camTarget();
+  const tx = camXTarget();
+  if (reduce) {
+    cam = tz;
+    camX = tx;
+  } else {
+    const steps = Math.max(1, Math.ceil(dt * 240));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      [cam, vz] = settling ? spring(cam, vz, tz, 42, 0.8, h) : spring(cam, vz, tz, 55, 1, h);
+      [camX, vx] = spring(camX, vx, tx, 26, 0.95, h);
+    }
+  }
+  if (Math.abs(tz - cam) < 0.05 && Math.abs(vz) < 0.5) [cam, vz] = [tz, 0];
+  if (Math.abs(tx - camX) < 0.05 && Math.abs(vx) < 0.5) [camX, vx] = [tx, 0];
+  const ease = 1 - Math.exp(-dt * 4);
+  cx += (tcx - cx) * ease;
+  cy += (tcy - cy) * ease;
+  // Perspective widens a little with speed so moving feels like flying
+  fov = reduce ? P : P * (1 - Math.min(0.16, Math.abs(vz) / 16000));
+  sky.style.setProperty('--p', Math.min(1, Math.max(0, cam / maxCam)).toFixed(4));
+}
+
+// Opacity before depth of field, text shows up later than images so words never pile up in the distance
+function farFade(it, eff) {
+  if (it.near) return (eff + 700) / 300;
+  if (it.label && !it.dot) return phone ? (eff + 950) / 400 : (eff + 1300) / 500;
+  return phone ? (eff + 1250) / 500 : (eff + 1900) / 800;
+}
+
+function drawItems() {
+  const W = window.innerWidth;
+  // Depth of field is sharp where the camera rests, the title sits at z 0
+  const focal = mode ? 360 : Math.min((FOCUS + LABEL_FOCUS) / 2, Math.max(0, cam));
+  const dead = mode ? 170 : 90;
+
+  for (const it of items) {
+    const eff = cam - it.z; // 0 is the screen plane, negative is ahead
+    const sc = fov / (fov - eff);
+    it.front = eff < fov - 40;
+    it.px = (it.x - camX - cx) * sc;
+    it.py = (it.y - cy) * sc;
+
+    let o = Math.max(0, Math.min(1, 1 - eff / 240, farFade(it, eff)));
+    if (Math.abs(it.px) > W * 1.6) o = 0;
+    if (it.dot) o *= 0.45;
+    const clickable = o > 0.5;
+    if (!it.dot && !reduce) {
+      const d = Math.max(0, Math.abs(eff + focal) - dead);
+      o *= 1 - Math.min(0.35, d / 1600);
+      const b = Math.min(3.5, d / 200);
+      const filter = b < 0.3 ? '' : `blur(${b.toFixed(1)}px)`;
+      if (filter !== it.blur) it.el.style.filter = it.blur = filter;
+    }
+    it.o = o;
+
+    const hidden = o < 0.01;
+    it.el.style.opacity = o.toFixed(3);
+    it.el.classList.toggle('is-hidden', hidden);
+    it.el.style.pointerEvents = clickable ? '' : 'none';
+    if (it.cap) it.cap.style.opacity = Math.max(0, 1 - Math.abs(eff + FOCUS) / 380).toFixed(3);
+    if (!hidden) {
+      it.el.style.transform = `translate(${it.px.toFixed(1)}px, ${it.py.toFixed(1)}px) scale(${sc.toFixed(4)}) translate(-50%, -50%)`;
+    }
+    if (it.video) {
+      const run = !hidden && eff > -1900;
+      if (run && it.video.paused) it.video.play().catch(() => {});
+      if (!run && !it.video.paused) it.video.pause();
+    }
+  }
+}
+
+function drawEdges() {
+  const d = devicePixelRatio;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const ox = window.innerWidth / 2;
+  const oy = window.innerHeight / 2;
+  ctx.lineWidth = 1;
+  for (const [a, b] of edges) {
+    if (!a.front || !b.front) continue;
+    const alpha = 0.22 * Math.max(Math.min(a.o, b.o), 0.35 * Math.max(a.o, b.o));
+    if (alpha < 0.01) continue;
+    ctx.strokeStyle = `rgba(38, 42, 82, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(ox + a.px, oy + a.py);
+    ctx.lineTo(ox + b.px, oy + b.py);
+    ctx.stroke();
+  }
+}
+
+function updateHud() {
+  depth.textContent = `${mode ? 'x' : 'z'} ${String(Math.max(0, Math.round(mode ? camX : cam))).padStart(5, '0')}`;
+  let sec = 'start';
+  if (mode) sec = `side:${mode}`;
+  else for (const s of starts) if (cam >= s.z) sec = s.sec;
+  if (sec === currentSec) return;
+  currentSec = sec;
+  hudItems.forEach((h) => {
+    const on = h.dataset.sec === sec;
+    h.classList.toggle('is-on', on);
+    h.inert = !on;
+  });
+  const navSec = mode === 'internships' ? 'mobile' : mode || sec;
+  navButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.go === navSec));
+}
+
+function frame() {
+  const now = performance.now();
+  moveCamera(Math.min(0.05, (now - prevT) / 1000));
+  prevT = now;
+  const key = `${cam.toFixed(1)}|${camX.toFixed(1)}|${cx.toFixed(2)}|${cy.toFixed(2)}|${fov.toFixed(1)}`;
+  if (key !== last) {
+    last = key;
+    drawItems();
+    drawEdges();
+    updateHud();
+  }
+  requestAnimationFrame(frame);
+}
+
+// Intro
+
+// Eases a sideways blur from max to zero, dropping fast then lingering
+function clearStreak(blur, max, ms, onFrame) {
+  const start = performance.now();
+  const step = () => {
+    const t = Math.min(1, (performance.now() - start) / ms);
+    blur.setAttribute('stdDeviation', `${(max * (1 - t) ** 1.8).toFixed(2)} 0`);
+    onFrame?.(t);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// The whole page starts streaked and clears as the camera arrives
+function land() {
+  if (reduce) return root.classList.remove('is-landing');
+  const ms = 1100;
+  clearStreak(document.getElementById('landing-blur'), 24, ms, (t) => {
+    world.style.opacity = Math.min(1, t * 3).toFixed(3);
+  });
+  setTimeout(() => {
+    root.classList.remove('is-landing');
+    world.style.opacity = '';
+  }, ms + 50);
+}
+
+// The name flicks through typefaces, each drawn the same width, and lands on the first
 const title = document.querySelector('.n--title h1');
 const FACES = [
-  { f: 'Fraunces', w: 350, v: '"SOFT" 50, "opsz" 144' },
-  { f: 'Newsreader', w: 400 },
-  { f: 'Bricolage Grotesque', w: 500 },
-  { f: 'Bodoni Moda', w: 500 },
-  { f: 'Space Grotesk', w: 500 },
-  { f: 'Young Serif', w: 400 },
-  { f: 'Unbounded', w: 400 },
-  { f: 'EB Garamond', w: 500 },
-  { f: 'Familjen Grotesk', w: 500 },
-  { f: 'Syne', w: 600 },
-  { f: 'Archivo', w: 400, s: '125%' },
-  { f: 'Inter Tight', w: 500 },
+  { family: 'Fraunces', weight: 350, axes: '"SOFT" 50, "opsz" 144' },
+  { family: 'Newsreader', weight: 400 },
+  { family: 'Bricolage Grotesque', weight: 500 },
+  { family: 'Bodoni Moda', weight: 500 },
+  { family: 'Space Grotesk', weight: 500 },
+  { family: 'Young Serif', weight: 400 },
+  { family: 'Unbounded', weight: 400 },
+  { family: 'EB Garamond', weight: 500 },
+  { family: 'Familjen Grotesk', weight: 500 },
+  { family: 'Syne', weight: 600 },
+  { family: 'Archivo', weight: 400, stretch: '125%' },
+  { family: 'Inter Tight', weight: 500 },
 ];
 
-function styleFace(el, face) {
-  el.style.fontFamily = `"${face.f}", var(--serif)`;
-  el.style.fontWeight = face.w;
-  el.style.fontVariationSettings = face.v || 'normal';
-  el.style.fontStretch = face.s || 'normal';
+function setFace(el, face) {
+  el.style.fontFamily = `"${face.family}", var(--serif)`;
+  el.style.fontWeight = face.weight;
+  el.style.fontVariationSettings = face.axes || 'normal';
+  el.style.fontStretch = face.stretch || 'normal';
+}
+
+function measureFaces() {
+  const probe = document.createElement('span');
+  probe.textContent = title.textContent;
+  probe.style.cssText = 'position:absolute;left:-9999px;white-space:nowrap;font-size:100px;letter-spacing:-0.035em';
+  document.body.appendChild(probe);
+  const widthOf = (face) => {
+    setFace(probe, face);
+    return probe.getBoundingClientRect().width;
+  };
+  const base = widthOf(FACES[0]);
+  FACES.forEach((face) => (face.fit = base / widthOf(face)));
+  probe.remove();
 }
 
 async function cycleTitle() {
   if (reduce) return;
-  await Promise.all(FACES.map((face) => document.fonts.load(`${face.w} 100px "${face.f}"`, title.textContent).catch(() => [])));
-  // Measure each face at one size so they can all be drawn the same width
-  const probe = document.createElement('span');
-  probe.textContent = title.textContent;
-  probe.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:nowrap;font-size:100px;letter-spacing:-0.035em';
-  document.body.appendChild(probe);
-  const widthOf = (face) => {
-    styleFace(probe, face);
-    return probe.getBoundingClientRect().width;
-  };
-  const base = widthOf(FACES[0]);
-  FACES.forEach((face) => { face.fit = base / widthOf(face); });
-  probe.remove();
-  // Run through every face once, slowing down, and land on the first one
+  await Promise.all(
+    FACES.map((f) => document.fonts.load(`${f.weight} 100px "${f.family}"`, title.textContent).catch(() => []))
+  );
+  measureFaces();
   const order = [...FACES.slice(1), FACES[0]];
   const delay = (i) => 35 + 5 * i;
-  // A sideways motion blur that eases off as the cycle slows, sharp by the time it lands
-  const blur = document.getElementById('streak-blur');
-  const total = order.reduce((sum, _, i) => sum + delay(i), 0) + 150;
-  const start = performance.now();
+  const total = order.reduce((sum, _, i) => sum + delay(i), 0);
   title.style.filter = 'url(#streak)';
-  const streak = () => {
-    const t = Math.min(1, (performance.now() - start) / total);
-    blur.setAttribute('stdDeviation', `${(32 * (1 - t) ** 1.8).toFixed(2)} 0`);
-    if (t < 1 && cam <= 400) requestAnimationFrame(streak);
-    else title.style.filter = '';
-  };
-  requestAnimationFrame(streak);
-  for (let i = 0; i < order.length; i++) {
-    if (cam > 400) break;
-    styleFace(title, order[i]);
+  clearStreak(document.getElementById('streak-blur'), 32, total + 150);
+  for (let i = 0; i < order.length && cam <= 400; i++) {
+    setFace(title, order[i]);
     title.style.setProperty('--fit', order[i].fit.toFixed(4));
     await new Promise((r) => setTimeout(r, delay(i)));
   }
-  styleFace(title, FACES[0]);
+  setFace(title, FACES[0]);
   title.style.setProperty('--fit', '1');
-  // Clear the blur even if animation frames were paused in a hidden tab
-  setTimeout(() => { title.style.filter = ''; }, 200);
+  setTimeout(() => (title.style.filter = ''), 200);
 }
-cycleTitle();
 
-// The sideways blur on the whole page eases off as the camera arrives
-function land() {
-  const root = document.documentElement;
-  if (reduce) return root.classList.remove('is-landing');
-  const blur = document.getElementById('landing-blur');
-  const world = document.querySelector('.world');
-  const start = performance.now();
-  const D = 1100;
-  const step = () => {
-    const t = Math.min(1, (performance.now() - start) / D);
-    blur.setAttribute('stdDeviation', `${(24 * (1 - t) ** 1.8).toFixed(2)} 0`);
-    world.style.opacity = Math.min(1, t * 3).toFixed(3);
-    if (t < 1) requestAnimationFrame(step);
-    else root.classList.remove('is-landing');
-  };
-  requestAnimationFrame(step);
-  setTimeout(() => { root.classList.remove('is-landing'); world.style.opacity = ''; }, D + 300);
-}
-land();
+// Start
 
 window.addEventListener('resize', layout);
 layout();
+land();
+cycleTitle();
 requestAnimationFrame(frame);
